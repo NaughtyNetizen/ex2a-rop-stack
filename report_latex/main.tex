@@ -162,7 +162,7 @@ ROP 的答案是从代码段寻找以 \code{ret} 结尾的短指令序列（gadg
 
 各题的漏洞输入函数分别是 \code{gets}（ret2text、ret2libc3）、\code{read}（ret2libc1/2、ret2syscall、ret2csu64）和 \code{fgets}+\code{strncpy}（ret2shellcode），均无边界检查或拷贝长度大于缓冲区。
 
-填充长度以运行时实测为准。\code{labutil.cyclic_offset} 向靶机发送 De Bruijn 序列，在 gdb 中捕获 SIGSEGV 后用崩溃 \code{eip}/\code{rip} 反查偏移；\code{labutil.read_buf_offset} 则从反汇编中在输入调用前找 \code{lea -0xN(\%ebp)} 得到静态估算。两种方法的结果见表~\ref{tab:offset}。
+填充长度以运行时实测为准。\code{labutil.cyclic\_offset} 向靶机发送 De Bruijn 序列，在 gdb 中捕获 SIGSEGV 后用崩溃 \code{eip}/\code{rip} 反查偏移；\code{labutil.read\_buf\_offset} 则从反汇编中在输入调用前找 \code{lea -0xN(\%ebp)} 得到静态估算。两种方法的结果见表~\ref{tab:offset}。
 
 \begin{table}[htbp]
 \centering
@@ -219,7 +219,7 @@ io.sendline(b"id; echo '[+] ret2libc1 GOT SHELL'; exit")
 
 \subsection{ret2libc2：泄漏 libc 基址}
 
-该题既没有 \code{system} 也没有 \code{"/bin/sh"}，但 \code{puts@plt} 与 \code{puts@got} 可用。由于程序启动阶段已调用过 \code{puts}，对应 GOT 表项已经解析为 libc 中的真实地址。第一轮用 \code{ROP} 对象拼出 \code{puts(got[puts])} 并在结束后返回 \code{main}，再由 \code{libc_base = leak - libc.symbols['puts']} 得到基址；第二轮调用 \code{system(libc_base + "/bin/sh")}。
+该题既没有 \code{system} 也没有 \code{"/bin/sh"}，但 \code{puts@plt} 与 \code{puts@got} 可用。由于程序启动阶段已调用过 \code{puts}，对应 GOT 表项已经解析为 libc 中的真实地址。第一轮用 \code{ROP} 对象拼出 \code{puts(got[puts])} 并在结束后返回 \code{main}，再由 \code{libc\_base = leak - libc.symbols['puts']} 得到基址；第二轮调用 \code{system(libc\_base + "/bin/sh")}。
 
 \begin{lstlisting}[language=Python,caption={ret2libc2 的两轮劫持}]
 rop.call(elf.plt["puts"], [elf.got["puts"]])
@@ -278,7 +278,7 @@ return flat([
 
 \subsection{ret2shellcode：条件不满足时的尝试}
 
-\code{vulnerable()} 先用 \code{fgets} 读入并打印栈上 \code{buf} 地址，再用 \code{strncpy} 把输入复制到全局 \code{buf2[100]}；两处输入均被 \code{strstr(buf, "sh")} 过滤。实验首先在靶机进程上查看 \code{/proc/<pid>/maps}：
+\code{vulnerable()} 先用 \code{fgets} 读入并打印栈上 \code{buf} 地址，再用 \code{strncpy} 把输入复制到全局 \code{buf2[100]}；两处输入均被 \code{strstr(buf, "sh")} 过滤。实验首先在靶机进程上查看 \code{/proc/PID/maps}：
 
 \begin{lstlisting}
 0804c000-0804d000 rw-p   .bss (contains buf2): writable, not executable
@@ -320,7 +320,7 @@ io.sendlineafter(b"What is your answer?",
 
 \section{防护机制讨论}
 
-实验中的防护差异可以归纳为三点。第一，NX 阻断的是"在数据上执行代码"，而不是阻断控制流劫持；只要代码段或共享库中已有可用片段，ROP 仍能拼出攻击逻辑。ret2shellcode 的 \code{/proc/<pid>/maps} 显示 \code{.bss} 为 \code{rw-p}、栈为 \code{rwxp}，说明 \code{-z execstack} 只改变栈的权限；在 WSL2 内核上，即使程序头标记 \code{PT\_GNU\_STACK = RWE}，内核仍可能拒绝执行栈上代码，编译期参数只是请求而非最终授权。
+实验中的防护差异可以归纳为三点。第一，NX 阻断的是"在数据上执行代码"，而不是阻断控制流劫持；只要代码段或共享库中已有可用片段，ROP 仍能拼出攻击逻辑。ret2shellcode 的 \code{/proc/PID/maps} 显示 \code{.bss} 为 \code{rw-p}、栈为 \code{rwxp}，说明 \code{-z execstack} 只改变栈的权限；在 WSL2 内核上，即使程序头标记 \code{PT\_GNU\_STACK = RWE}，内核仍可能拒绝执行栈上代码，编译期参数只是请求而非最终授权。
 
 第二，ASLR 与 PIE 的作用不同。靶机未启用 PIE，代码段与 PLT/GOT 地址固定；但 libc 基址每次运行都变化。ret2libc2/3 与 ret2csu64 都先泄漏一个已解析的 GOT 项再反推基址，这是绕过 ASLR 的通用做法。Partial RELRO 使 GOT 可写，ret2csu64 才能把 \code{system} 地址写回 \code{got[read]}。
 
@@ -354,10 +354,10 @@ docker compose -f docker/docker-compose.yml up -d --build
 
 \begin{enumerate}
 \item 刘鹏.《软件与系统安全》实验 2A \& 2B 讲解. 中国科学院大学, 2026.
-\item CTF-Wiki. Basic ROP. \url{https://ctf-wiki.org/pwn/linux/user-mode/stackoverflow/x86/basic-rop/}
-\item CTF-Wiki. Medium ROP. \url{https://ctf-wiki.org/pwn/linux/user-mode/stackoverflow/x86/medium-rop/}
-\item Nightmare. ROP. \url{https://guyinatuxedo.github.io/rop.html}
-\item ired.team. Return to libc (ret2libc). \url{https://www.ired.team/offensive-security/code-injection-process-injection/binary-exploitation/return-to-libc-ret2libc}
+\item CTF-Wiki. Basic ROP. \href{https://ctf-wiki.org/pwn/linux/user-mode/stackoverflow/x86/basic-rop/}{在线文档链接}
+\item CTF-Wiki. Medium ROP. \href{https://ctf-wiki.org/pwn/linux/user-mode/stackoverflow/x86/medium-rop/}{在线文档链接}
+\item Nightmare. ROP. \href{https://guyinatuxedo.github.io/rop.html}{在线文档链接}
+\item ired.team. Return to libc (ret2libc). \href{https://www.ired.team/offensive-security/code-injection-process-injection/binary-exploitation/return-to-libc-ret2libc}{在线文档链接}
 \item Bryant R. E., O'Hallaron D. R. Computer Systems: A Programmer's Perspective, 3rd ed. Pearson, 2015.（PLT/GOT 图）
 \end{enumerate}
 

@@ -3,7 +3,7 @@
 - 实验名称：基于栈溢出的 ROP 利用
 - 姓名 / 学号：王文浩 / 202649210129088
 - 完成日期：2026-12-02
-- 代码仓库：<待填 GitHub 地址>
+- 代码仓库：https://github.com/NaughtyNetizen/ex2a-rop-stack （private，提交后可按要求转 public）
 - 逐题代码说明见同目录 `NOTES.md`
 
 ## 1. 实验环境

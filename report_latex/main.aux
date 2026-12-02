@@ -9,3 +9,28 @@
 \@writefile{toc}{\contentsline {section}{\numberline {2}实验环境}{1}{section.2}\protected@file@percent }
 \@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces 关键编译与运行参数}}{1}{table.caption.2}\protected@file@percent }
 \newlabel{tab:env}{{2}{1}{关键编译与运行参数}{table.caption.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}原理背景}{2}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}栈帧与覆盖目标}{2}{subsection.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}保护机制与绕过思路}{2}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}漏洞定位与偏移测量}{2}{section.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces 缓冲区首地址到返回地址槽的填充长度}}{2}{table.caption.3}\protected@file@percent }
+\newlabel{tab:offset}{{3}{2}{缓冲区首地址到返回地址槽的填充长度}{table.caption.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}基础 ROP 利用}{2}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}ret2text：代码段要素齐全}{2}{subsection.5.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {1}{\ignorespaces ret2text 的载荷构造}}{2}{lstlisting.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}ret2libc1：现成的 system 与字符串}{3}{subsection.5.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2}{\ignorespaces ret2libc1 的 32 位 cdecl 链}}{3}{lstlisting.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}ret2libc2：泄漏 libc 基址}{3}{subsection.5.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {3}{\ignorespaces ret2libc2 的两轮劫持}}{3}{lstlisting.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}ret2libc3：多次劫持的组织}{3}{subsection.5.4}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4}{\ignorespaces ret2libc3 的泄漏与二次输入}}{3}{lstlisting.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}ret2syscall：用 int 0x80 直接调用 execve}{3}{subsection.5.5}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {5}{\ignorespaces ret2syscall 的单链两次劫持}}{4}{lstlisting.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.6}ret2shellcode：条件不满足时的尝试}{4}{subsection.5.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}中级 ROP：ret2csu64}{4}{section.6}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {6}{\ignorespaces csu gadget 的封装}}{4}{lstlisting.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}防护机制讨论}{5}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8}复现方法}{5}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {9}结论}{5}{section.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {10}参考文献}{5}{section.10}\protected@file@percent }
+\gdef \@abspage@last{5}

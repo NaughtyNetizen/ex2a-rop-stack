@@ -173,3 +173,5 @@ bash scripts/build-challenges.sh      # 编译全部靶机
 python3 scripts/measure-offsets.py    # gdb + cyclic 复算每题填充长度
 python3 scripts/probe-gdb.py          # 泄漏/PLT/GOT/段地址一览
 ```
+
+仓库：https://github.com/NaughtyNetizen/ex2a-rop-stack
