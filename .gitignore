@@ -1,0 +1,22 @@
+# 编译产物：靶机二进制由 scripts/build-challenges.sh 现场生成，不入库
+challenges/*/[0-9a-z]*
+!challenges/*/*.c
+!challenges/*/*.S
+!challenges/**/challenge.c
+
+# 外部 libc 副本（约 2MB），来源见 docker 环境或实机 /lib32
+challenges/**/libc-*.so*
+challenges/**/libc.so*
+
+# 中间产物：日志、gadget 转储、core 文件
+output/
+*.core
+*.log
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# 临时探针/残留
+report_latex/_wtest.txt

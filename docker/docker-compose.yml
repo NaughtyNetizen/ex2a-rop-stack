@@ -1,0 +1,14 @@
+services:
+  pwn:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.pwn
+    image: ex2a-pwn:latest
+    container_name: ex2a-pwn
+    working_dir: /work
+    volumes:
+      - ..:/work
+    stdin_open: true
+    tty: true
+    security_opt:
+      - seccomp:unconfined
