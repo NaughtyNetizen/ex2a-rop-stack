@@ -172,7 +172,7 @@ io.sendline(b"echo '[+] ret2text GOT SHELL'")
 
 \subsection{ret2libc1：栈上传参调用 system}
 
-二进制的 \field{hidden()} 中有 \field{system("/bin/sh")}，但同样未被调用；通过 \field{volatile} 指针保留该函数，使编译器不优化掉 \field{system@plt} 与 \field{"/bin/sh"} 字符串。实测 \field{system@plt = 0x08049090}、\field{"/bin/sh" = 0x0804a008}，填充长度 20。由于 32 位参数在栈上，链中必须留出 system 自己的返回地址槽：
+二进制的 \field{hidden()} 中有 \field{system("/bin/sh")}，但同样未被调用；通过 \field{volatile} 指针保留该函数，使编译器不优化掉 \field{system@plt} 与 \field{"/bin/sh"} 字符串。脚本运行时用 \field{objdump} 解析 PLT、用 \field{elf.search} 定位字符串，图~\ref{fig:run-group1} 所示运行为 \field{system@plt = 0x080490b0}、\field{"/bin/sh" = 0x0804a008}，填充长度 20。由于 32 位参数在栈上，链中必须留出 system 自己的返回地址槽：
 
 \begin{lstlisting}[language=Python,caption={ret2libc1 的 32 位 cdecl 链}]
 OFFSET = 20
@@ -184,7 +184,7 @@ io.sendline(payload)
 io.sendline(b"id; echo '[+] ret2libc1 GOT SHELL'; exit")
 \end{lstlisting}
 
-若把 \field{BINSH} 直接写在 \field{SYSTEM} 后面，\field{system} 会把字符串地址误当作返回地址，参数则被当成后续栈数据，利用失败。脚本在载荷之后连续发送测试指令，且 \field{read} 取走定长输入后输入缓冲区仍有残留字节，新拉起的 \field{/bin/sh} 把这些残留内容当作命令解析，因而在日志开头出现 \field{A...: not found} 的噪声；随后稳定回显的 \field{uid=0(root)} 与 \field{[+] ret2libc1 GOT SHELL} 标记证明已成功取得目标 shell。
+若把 \field{BINSH} 直接写在 \field{SYSTEM} 后面，\field{system} 会把字符串地址误当作返回地址，参数则被当成后续栈数据，利用失败。脚本在载荷之后连续发送测试指令；由于 \field{read} 取走定长输入后输入缓冲区仍有残留字节，新拉起的 \field{/bin/sh} 在部分运行中会把这些残留内容当作命令解析，日志开头出现 \field{AAAA...: not found} 的噪声（图~\ref{fig:run-group1} 所示重跑未出现该噪声）。无论是否出现噪声，\field{uid=0(root)} 与 \field{[+] ret2libc1 GOT SHELL} 标记都表明已成功取得目标 shell。
 
 \subsection{ret2libc2：泄漏 libc 基址}
 
@@ -243,7 +243,7 @@ return flat([
 ])
 \end{lstlisting}
 
-本题利用了一项栈帧复用技巧：靶机为动态链接程序，正常不自带大量原生 syscall gadget，因此实验通过 \field{asm\_helper.S} 预先嵌入了 \field{popa; nop; nop; int 0x80} 指令片段。第一段输入溢出后先跳转到 \field{read(0, DST, 8)}，并通过第二段输入向 \field{.data} 目标地址 \field{DST}（\field{0x0804c018}）写入 \field{"/bin/sh\textbackslash x00"}。由于 32 位 cdecl 调用约定由调用方清理参数，\field{read} 执行 \field{ret} 返回到 \field{POPAD} 时，\field{read} 的三个参数（\field{0}、\field{DST}、\field{8}）仍停留在栈顶。随后 \field{popa} 严格按照 \field{EDI}、\field{ESI}、\field{EBP}、\field{ESP}（忽略）、\field{EBX}、\field{EDX}、\field{ECX}、\field{EAX} 的顺序连续弹出 8 个双字：正好把 \field{read} 遗留的三个参数当作无害的 \field{EDI/ESI/EBP} 消费掉，接着用占位的 \field{0x41414141} 对应被忽略的 \field{ESP}，最后将 \field{DST}、\field{0}、\field{0}、\field{0x0b} 分别装入 \field{EBX/EDX/ECX/EAX}，由 \field{int 0x80} 完成 \field{execve("/bin/sh", 0, 0)}。实机非 root 用户下得到 \field{uid=1000}，容器的证据日志中进程以 root 运行，回显 \field{uid=0(root)}，并出现 \field{ret2syscall\_GOT\_SHELL} 标记。
+本题利用了一项栈帧复用技巧：靶机为动态链接程序，正常不自带大量原生 syscall gadget，因此实验通过 \field{asm\_helper.S} 预先嵌入了 \field{popa; nop; nop; int 0x80} 指令片段。第一段输入溢出后先跳转到 \field{read(0, DST, 8)}，并通过第二段输入向 \field{.data} 段起始地址 \field{DST}（由脚本运行时解析，图~\ref{fig:run-group1} 所示运行为 \field{0x080dc918}）写入 \field{"/bin/sh\textbackslash x00"}。由于 32 位 cdecl 调用约定由调用方清理参数，\field{read} 执行 \field{ret} 返回到 \field{POPAD} 时，\field{read} 的三个参数（\field{0}、\field{DST}、\field{8}）仍停留在栈顶。随后 \field{popa} 严格按照 \field{EDI}、\field{ESI}、\field{EBP}、\field{ESP}（忽略）、\field{EBX}、\field{EDX}、\field{ECX}、\field{EAX} 的顺序连续弹出 8 个双字：正好把 \field{read} 遗留的三个参数当作无害的 \field{EDI/ESI/EBP} 消费掉，接着用占位的 \field{0x41414141} 对应被忽略的 \field{ESP}，最后将 \field{DST}、\field{0}、\field{0}、\field{0x0b} 分别装入 \field{EBX/EDX/ECX/EAX}，由 \field{int 0x80} 完成 \field{execve("/bin/sh", 0, 0)}。实机非 root 用户下得到 \field{uid=1000}，容器的证据日志中进程以 root 运行，回显 \field{uid=0(root)}，并出现 \field{ret2syscall\_GOT\_SHELL} 标记。
 
 \subsection{ret2shellcode：未完成的尝试}
 
@@ -297,38 +297,22 @@ Step 4 (shell):  [padding 24B] -> ret (pop_rdi+1) | pop rdi; ret | BSS | plt[rea
 
 \section{运行结果与证据分析}
 
-每道题的利用脚本都会打印关键地址并回显目标进程输出，原始输出保存在 \field{output/evidence-*.log}。本节摘录其中可直接判读的行并据此分析结果；图中内容按日志原样整理，容器内路径缩写为 \field{...}，无法解码的残留字节以说明文字替代。
+每道题的利用脚本都会打印关键地址并回显目标进程输出，原始输出保存在 \field{output/evidence-*.log}。图~\ref{fig:run-group1} 是在容器内重跑 ret2text、ret2syscall 与 ret2libc1 的终端截图；其余四题的结果以对应证据日志中的原始行摘录说明。
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.96\linewidth]{fig-evidence-basic.png}
-\caption{基础题成功回显：ret2text、ret2syscall 与 ret2libc1}
-\label{fig:evidence-basic}
+\includegraphics[width=0.98\linewidth]{fig-run-group1.png}
+\caption{容器内重跑 ret2text、ret2syscall 与 ret2libc1 的终端输出}
+\label{fig:run-group1}
 \end{figure}
 
-图~\ref{fig:evidence-basic} 中三类回显对应三种判据：ret2text 打印 \field{success()} 内的固定字符串并输出成功标记；ret2syscall 在 \field{execve} 之后直接回显 \field{uid=} 与自定义标记；ret2libc1 先打印解析出的 \field{system@plt} 与 \field{"/bin/sh"} 地址，再回显 \field{uid=0(root)}。日志开头出现的 \field{AAAA...: not found} 属于 shell 启动时解析残留输入产生的噪声，不影响利用成立。ret2text 的 \field{success = 0x80491f6} 来自容器构建，脚本通过 \field{elf.symbols} 在运行时解析符号，因此换编译器后地址变化不需要改脚本。
+图~\ref{fig:run-group1} 中三类回显对应三种判据。ret2text 先打印 \field{success = 0x80491f6} 与 \field{offset = 24}，进程输出 \field{You Hava already controlled it.} 与 \field{[+] ret2text GOT SHELL}，说明 \field{success()} 已被执行并拉起 shell；其上方的 \field{AAAA...} 与乱码是溢出载荷的残留回显。ret2syscall 先打印本次构建解析出的 \field{read@plt}、\field{popa} 与 \field{DST} 地址，随后 \field{offset 24 -> 成功} 表明候选偏移自检在 24 处命中，\field{uid=0(root)} 与 \field{ret2syscall\_GOT\_SHELL} 证明 \field{execve} 已成功替换进程映像。ret2libc1 打印 \field{offset = 20}、\field{system@plt} 与 \field{"/bin/sh"} 地址，靶机先输出 \field{hidden code exists but is not called}（印证 \field{hidden()} 不在正常控制流上），随后回显 \field{uid=0(root)} 与 \field{[+] ret2libc1 GOT SHELL}。三题的地址均由脚本在运行时解析，因此换编译器或重新构建后地址变化不需要改脚本。
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.92\linewidth]{fig-evidence-leak.png}
-\caption{泄漏类结果：ret2libc2 与 ret2libc3 的 libc 基址与 shell 回显}
-\label{fig:evidence-leak}
-\end{figure}
+其余四题的结果见 \field{output/evidence-*.log}。ret2libc2 的日志给出 \field{puts=0xf7e211e0}、\field{libc\_base=0xf7db4000}，随后回显 \field{uid=0(root)} 与成功标记；ret2libc3 的日志给出 \field{puts=0xf7df61e0}、\field{libc\_base=0xf7d89000}，其中再次出现的 \field{Hello, ret2libc3} 表明第一轮链尾的 \field{main} 确实被返回执行、程序重新获得输入机会，这是二次劫持成立的直接证据。两次运行的基址不同且低 12 位均为 0，符合共享库按页对齐加载的特征，也印证全局 ASLR 处于开启状态——基址只能在运行时计算。ret2csu64 的日志一次性打印泄漏出的 \field{read=0x7d4ac48ae1e0}、\field{libc\_base=0x7d4ac47a0000} 与 \field{system=0x7d4ac47f2290}，两次 \field{What is your answer?} 对应两轮输入，\field{sh:} 提示行说明 \field{system} 已被调用并拉起 shell；该行的乱码来自残留输入字节，非交互抓取时与提示符竞争，因此日志没有稳定出现 \field{uid=}，交互模式下手动输入 \field{id} 可确认。ret2shellcode 在 \field{qemu-i386-static} 下运行，按预期打印泄漏出的栈地址 \field{buf = 0xffffecd6}，随后以 SIGSEGV 结束，与 \field{.bss} 不可执行、运行时自修改破坏指令的分析一致。
 
-图~\ref{fig:evidence-leak} 给出两次泄漏的完整链路：先输出 \field{puts} 的真实地址，再由偏移差得到 \field{libc\_base}，随后第二轮输入完成 \field{system} 调用并回显 \field{uid=0(root)}。ret2libc3 日志中再次出现的 \field{Hello, ret2libc3} 表明第一轮链尾的 \field{main} 确实被返回执行、程序重新获得输入机会，这是二次劫持成立的直接证据。两次运行的基址分别为 \field{0xf7db4000} 与 \field{0xf7d89000}，低 12 位均为 0，符合共享库按页对齐加载的特征，也印证全局 ASLR 处于开启状态——基址只能在运行时计算。
+进程退出状态的差异同样值得记录。ret2text 的 \field{success()} 内部显式调用 \field{exit(0)}，图~\ref{fig:run-group1} 中该进程以 \field{exit code 0} 结束；ret2syscall 由 \field{execve} 替换进程映像，pwntools 报告为 \field{Stopped process}，本次运行未给出退出码；ret2libc1 在链中把 \field{exit@plt} 放在 \field{system} 的返回地址槽，但 \field{exit} 的状态码取自栈上其后未受控的数据，因此退出码不固定，图~\ref{fig:run-group1} 中为 \field{exit code 10}。ret2libc2、ret2libc3 与 ret2csu64 的链尾没有为 \field{system} 准备合法返回地址，shell 退出后 \field{ret} 落到无效地址，进程以 \field{-11 (SIGSEGV)} 结束。这些差异不影响利用成功（shell 已在进程内启动并执行了 \field{id}），但说明链尾应显式补 \field{exit} 并给出确定状态码，或补一个可用的 \field{ret} gadget，才能干净退出。
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.96\linewidth]{fig-evidence-csu-shellcode.png}
-\caption{ret2csu64 的四步地址输出与 ret2shellcode 的失败现场}
-\label{fig:evidence-csu}
-\end{figure}
-
-图~\ref{fig:evidence-csu} 上半部分是 ret2csu64：脚本一次性打印泄漏出的 \field{read} 地址、\field{libc\_base} 与 \field{system} 地址，两次 \field{What is your answer?} 对应两轮输入，\field{sh:} 提示行说明 \field{system} 已被成功调用并拉起 shell；该行的乱码来自残留输入字节，非交互抓取时与提示符竞争，因此日志没有稳定出现 \field{uid=}，交互模式下手动输入 \field{id} 可确认。下半部分是 ret2shellcode：在 \field{qemu-i386-static} 下运行，程序按预期打印泄漏出的栈地址 \field{buf = 0xffffecd6}，随后以 SIGSEGV 结束，与 \field{.bss} 不可执行、运行时自修改破坏指令的分析一致。
-
-进程退出码的差异同样值得记录。ret2text 的 \field{success()} 内部显式调用 \field{exit(0)}，ret2libc1 在链中把 \field{exit@plt} 放在 \field{system} 的返回地址槽，ret2syscall 则由 \field{execve} 直接替换进程映像，三者最终都以退出码 0 正常结束；ret2libc2、ret2libc3 与 ret2csu64 的链尾没有为 \field{system} 准备合法返回地址，shell 退出后 \field{ret} 落到无效地址，进程以 \field{-11 (SIGSEGV)} 结束。这一现象不影响利用成功（shell 已在进程内启动并执行了 \field{id}），但说明链尾应显式补 \field{exit} 或可用的 \field{ret} gadget 才能干净退出。
-
-综合全部证据，六道题均取得目标进程的 shell，判据是 \field{uid=} 回显或自定义成功标记；ret2shellcode 停在 SIGSEGV，属于预期中的失败。容器日志中的 \field{uid=0(root)} 与实机普通用户下的 \field{uid=1000} 仅反映运行用户不同，利用链本身不依赖权限。
+综合全部证据，六道题均取得目标进程的 shell，判据是 \field{uid=} 回显或自定义成功标记；ret2shellcode 停在 SIGSEGV，属于预期中的失败。容器中的 \field{uid=0(root)} 与实机普通用户下的 \field{uid=1000} 仅反映运行用户不同，利用链本身不依赖权限。
 
 \section{防护机制分析}
 
