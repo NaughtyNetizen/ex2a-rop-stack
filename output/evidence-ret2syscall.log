@@ -1,0 +1,5 @@
+[x] Starting local process '/work/challenges/ret2syscall/ret2syscall'
+[+] Starting local process '/work/challenges/ret2syscall/ret2syscall': pid 6440
+[*] Process '/work/challenges/ret2syscall/ret2syscall' stopped with exit code 0 (pid 6440)
+uid=0(root) gid=0(root) groups=0(root)
+ret2syscall_GOT_SHELL

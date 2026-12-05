@@ -5,6 +5,11 @@
 
 - 逐题代码与栈布局说明：[NOTES.md](NOTES.md)
 - 结果记录与防护观察（写正式报告的参考）：[RESULT-2A.md](RESULT-2A.md)
+- 正式报告 LaTeX 源与 PDF：`report_latex/main.tex`、`report_latex/main.pdf`
+
+## 提交物命名
+
+课程要求提交目录与文件名使用「姓名_学号_EX2A」形式，因此最终提交包内保留中文文件名；这是课程格式要求，属于 ASCII 路径约定的例外。仓库内不含中文路径，报告 PDF 同时保留在 `report_latex/main.pdf` 供日常编辑与查看。
 
 ## 复现
 
@@ -14,6 +19,7 @@ sudo apt-get install -y build-essential gcc-multilib libc6-dev-i386 gdb
 bash scripts/build-challenges.sh
 python3 -m venv .venv && ./.venv/bin/pip install "pwntools>=4.14" ropgadget
 ./.venv/bin/python3 exploits/exp_ret2text.py      # 其余 exp_*.py 同理
+bash scripts/run-all.sh                           # 或一次复跑全部题目
 ```
 
 靶机二进制不入库，由 `scripts/build-challenges.sh` 现场生成。

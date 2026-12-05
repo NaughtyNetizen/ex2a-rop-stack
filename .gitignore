@@ -8,15 +8,19 @@ challenges/*/[0-9a-z]*
 challenges/**/libc-*.so*
 challenges/**/libc.so*
 
-# 中间产物：日志、gadget 转储、core 文件
-output/
+# 中间产物：gadget 转储、地址表、构建日志、core 文件
+# 逐题证据日志 output/evidence-*.log 属交付物，例外入库
+output/*
+!output/evidence-*.log
 *.core
-*.log
 
 # Python
 __pycache__/
 .venv/
 *.pyc
 
-# 临时探针/残留
+# LaTeX 编译中间产物与临时探针
+report_latex/*.aux
+report_latex/*.out
+report_latex/*.log
 report_latex/_wtest.txt

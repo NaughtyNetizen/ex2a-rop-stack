@@ -1,0 +1,5 @@
+[x] Starting local process '/usr/bin/qemu-i386-static'
+[+] Starting local process '/usr/bin/qemu-i386-static': pid 6433
+[+] 泄漏栈地址 buf = 0xffffecd6
+
+[*] Process '/usr/bin/qemu-i386-static' stopped with exit code -11 (SIGSEGV) (pid 6433)

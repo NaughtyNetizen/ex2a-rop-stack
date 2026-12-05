@@ -1,0 +1,12 @@
+[*] success = 0x80491f6, offset = 24
+[x] Starting local process '/work/challenges/ret2text/ret2text'
+[+] Starting local process '/work/challenges/ret2text/ret2text': pid 6418
+[*] Process '/work/challenges/ret2text/ret2text' stopped with exit code 0 (pid 6418)
+[x] Receiving all data
+[x] Receiving all data: 0B
+[x] Receiving all data: 91B
+[+] Receiving all data: Done (91B)
+AAAAAAAAAAAAAAAAAAAAAAAAt���
+id
+You Hava already controlled it.
+[+] ret2text GOT SHELL
