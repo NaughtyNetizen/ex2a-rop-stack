@@ -6,6 +6,38 @@
 - 逐题代码与栈布局说明：[NOTES.md](NOTES.md)
 - 结果记录与防护观察（写正式报告的参考）：[RESULT-2A.md](RESULT-2A.md)
 - 正式报告 LaTeX 源与 PDF：`report_latex/main.tex`、`report_latex/main.pdf`
+- 演示视频：`王文浩_202649210129088_ex2A_play.mp4`（3 分 05 秒，Windows Terminal 界面 + Edge 神经网络语音配音）
+
+## 演示视频是怎么来的
+
+不是录屏，而是"真实输出重放"：先在靶机上按分镜跑一遍命令，逐行记下输出与时间戳
+（`video_build/capture_remote.py` → `capture.json`），再用 PIL 逐帧画成 Windows Terminal
+的样子，配音用 Edge 的神经网络语音（`zh-CN-XiaoxiaoNeural`，语速 +45%）。
+
+`video_build/` 里只留了最终版的生成脚本与素材：
+
+| 文件 | 作用 |
+|---|---|
+| `capture.json` | 13 段分镜的真实输出 + 每行时间戳（素材） |
+| `capture_remote.py` | 在靶机上重跑一遍，重新产出 `capture.json` |
+| `render.py` | 画帧、排时间轴、混音，产出 `ex2a_play.mp4` |
+| `narration.py` | 旁白文本清洗 + 合成 + 缓存（`voice/`，不入库） |
+| `edge_tts_min.py` / `edge_token.py` / `edge_drm/` | 直连 Edge「大声朗读」端点与 Sec-MS-GEC 令牌 |
+| `run_remote.py` | 把本地脚本经 ssh stdin 送到靶机执行的小工具 |
+
+```bash
+cd video_build
+python capture_remote.py            # 可选：重跑一遍靶机，刷新 capture.json
+python render.py                    # 渲染 + 配音，产出 ex2a_play.mp4
+python render.py --preview 12,52    # 只出静帧检查排版
+python render.py --no-voice         # 不合成配音（离线、无依赖，用来检查画面）
+```
+
+配音依赖 `websockets`（纯 Python）：`pip install websockets`，或把安装目录写进
+`EDGE_TTS_PYLIB`；缺依赖时会自动退回 Google/百度翻译 TTS 并在终端提示。
+
+视频里的每一行输出都能在 `output/evidence-*.log` 里找到同样的内容；
+`scripts/regen-evidence.sh` 可以在靶机上重跑七道题、整体刷新这些日志。
 
 ## 提交物命名
 

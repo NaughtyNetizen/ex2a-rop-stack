@@ -24,3 +24,11 @@ report_latex/*.aux
 report_latex/*.out
 report_latex/*.log
 report_latex/_wtest.txt
+
+# 演示视频：生成脚本入库，成片与中间产物不入库
+video_build/*.mp4
+video_build/*.wav
+video_build/*.png
+video_build/voice/
+video_build/_*.mp4
+video_build/tts/

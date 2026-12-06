@@ -293,11 +293,11 @@ Step 4 (shell):  [padding 24B] -> ret (pop_rdi+1) | pop rdi; ret | BSS | plt[rea
 
 图~\ref{fig:run-csu64} 所示运行给出 \field{read = 0x79ad64c131e0}、\field{libc\_base = 0x79ad64b05000}、\field{system = 0x79ad64b57290}。由于 csu 用 \field{mov edi, r12d} 零扩展传第一个参数（仅保留低 32 位），字符串地址必须低于 4 GiB，这是选择写入固定低地址 \field{.bss}（\field{0x404060}）而不是直接引用高地址 libc 内字符串的原因；同时，x86-64 调用 \field{system} 时内部可能执行 \field{movaps} 等需要 16 字节栈对齐的 SSE 指令，因此第 4 步必须前置一个单独的 \field{ret} gadget 修正栈对齐。
 
-非交互脚本抓取时，\field{sh:} 提示符会与残留输入发生读写竞争，因此图~\ref{fig:run-csu64} 与 \field{evidence-ret2csu64.log} 中都没有稳定出现 \field{uid=} 回显（可在拉起 shell 后增加短延时再发送指令消除竞争）；而在交互模式下手动输入 \field{id} 可稳定确认已取得目标 shell。此外，版本兼容性是本题的关键约束：gcc 11 / glibc 2.34 及以上版本已不再生成 \field{\_\_libc\_csu\_init}（由新的启动初始化机制替代），因此本题选择在 gcc 9 / glibc 2.31 容器中完成。在检索 \field{libc.so.6} 动态符号表确认 \field{system} 偏移时，应注意 \field{system} 在部分发行版中标记为弱符号（\field{W}），建议通过 \field{objdump -T} 或 \field{readelf -Ws} 进行核验，避免误用仅过滤强符号（\field{T}）的检查方式造成遗漏。
+非交互脚本抓取时，\field{sh:} 提示符会与残留输入发生读写竞争，因此图~\ref{fig:run-csu64} 与 \field{evidence-ret2csu64.log} 中都没有稳定出现 \field{uid=} 回显（可在拉起 shell 后增加短延时再发送指令消除竞争）；演示视频的另一次运行回显了 \field{uid=0(root)}，交互模式下手动输入 \field{id} 同样可稳定确认已取得目标 shell。此外，版本兼容性是本题的关键约束：gcc 11 / glibc 2.34 及以上版本已不再生成 \field{\_\_libc\_csu\_init}（由新的启动初始化机制替代），因此本题选择在 gcc 9 / glibc 2.31 容器中完成。在检索 \field{libc.so.6} 动态符号表确认 \field{system} 偏移时，应注意 \field{system} 在部分发行版中标记为弱符号（\field{W}），建议通过 \field{objdump -T} 或 \field{readelf -Ws} 进行核验，避免误用仅过滤强符号（\field{T}）的检查方式造成遗漏。
 
 \section{运行结果与证据分析}
 
-每道题的利用脚本都会打印关键地址并回显目标进程输出，原始输出同时保存在 \field{output/evidence-*.log}。图~\ref{fig:run-group1}--\ref{fig:run-shellcode} 是在容器内重跑全部七道题的终端截图，本节按截图逐题说明结果。
+每道题的利用脚本都会打印关键地址并回显目标进程输出，原始输出同时保存在 \field{output/evidence-*.log}。图~\ref{fig:run-group1}--\ref{fig:run-shellcode} 是在容器内重跑全部七道题的终端截图，本节按截图逐题说明结果。演示视频是在 Ubuntu 实机上重跑同一批脚本，屏幕上的地址与本节截图不同——地址由脚本运行时解析，随构建与 ASLR 变化。
 
 \begin{figure}[H]
 \centering
@@ -324,7 +324,7 @@ Step 4 (shell):  [padding 24B] -> ret (pop_rdi+1) | pop rdi; ret | BSS | plt[rea
 \label{fig:run-csu64}
 \end{figure}
 
-图~\ref{fig:run-csu64} 中脚本一次性打印泄漏出的 \field{read=0x79ad64c131e0}、\field{libc\_base=0x79ad64b05000} 与 \field{system=0x79ad64b57290}，两次 \field{What is your answer?} 对应两轮输入，\field{sh: 1: ...: not found} 说明 \field{system} 已被调用并拉起 shell；该行的乱码来自残留输入字节，非交互抓取时与提示符竞争，因此没有稳定出现 \field{uid=}，交互模式下手动输入 \field{id} 可确认。
+图~\ref{fig:run-csu64} 中脚本一次性打印泄漏出的 \field{read=0x79ad64c131e0}、\field{libc\_base=0x79ad64b05000} 与 \field{system=0x79ad64b57290}，两次 \field{What is your answer?} 对应两轮输入，\field{sh: 1: ...: not found} 说明 \field{system} 已被调用并拉起 shell；该行的乱码来自残留输入字节，非交互抓取时与提示符竞争，因此这次截图没有回显 \field{uid=}。演示视频中的另一次运行回显了 \field{uid=0(root)} 与 \field{ret2csu\_GOT\_SHELL}，交互模式下手动输入 \field{id} 亦可确认。
 
 \begin{figure}[H]
 \centering

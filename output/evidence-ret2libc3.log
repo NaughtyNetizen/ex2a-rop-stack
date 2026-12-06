@@ -1,10 +1,10 @@
-[x] Starting local process '/work/challenges/ret2libc3/ret2libc3'
-[+] Starting local process '/work/challenges/ret2libc3/ret2libc3': pid 6476
-[*] Loaded 10 cached gadgets for './challenges/ret2libc3/ret2libc3'
-[+] puts=0xf7df61e0 libc_base=0xf7d89000
-�=���i��
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2libc3/ret2libc3'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2libc3/ret2libc3': pid 7558
+[*] Loaded 5 cached gadgets for './challenges/ret2libc3/ret2libc3'
+[+] puts=0xf7a31810 libc_base=0xf79bf000
+��
 Hello, ret2libc3
 
-uid=0(root) gid=0(root) groups=0(root)
+uid=1000(cyberploughman) gid=1000(cyberploughman) groups=1000(cyberploughman),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),110(lxd),120(docker),998(ollama)
 [+] ret2libc3 GOT SHELL
-[*] Process '/work/challenges/ret2libc3/ret2libc3' stopped with exit code -11 (SIGSEGV) (pid 6476)
+[*] Process '/home/cyberploughman/ex2a/challenges/ret2libc3/ret2libc3' stopped with exit code -11 (SIGSEGV) (pid 7558)

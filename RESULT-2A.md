@@ -41,7 +41,7 @@
 | ret2libc1 | 20（实机扫描确定） | `system@plt = 0x08049070`，`"/bin/sh" = 0x0804a008` |
 | ret2libc2 | 20 | 泄漏 `puts = 0xf0a1f810` → `libc_base = 0xf09ad000` |
 | ret2libc3 | 28 | 泄漏 `puts = 0xf361a810` → `libc_base = 0xf35a8000` |
-| ret2csu64 | 24 | `pop_rbx = 0x40133a`，`call *(%r15,%rbx,8) = 0x401320`，`add rsp,8 = 0x401336` |
+| ret2csu64 | 24 | `pop rbx…r15 = 0x4012ba`，`call *(%r15,%rbx,8) = 0x4012a0`（运行时 objdump 现取） |
 
 注意两点，写报告时值得强调：
 1. libc 基址每次运行都不同（实机 `randomize_va_space=2`，全局 ASLR 未关闭），
@@ -96,7 +96,6 @@ ffd4f000-ffd70000 rwxp   ← [stack]：因为 -z execstack，整段栈可执行
 或者把靶机的可执行缓冲区改到真正 rwx 的映射里，避免代码/数据混排冲突。
 
 ## 7. 复现命令
-
 ```bash
 ssh 192.168.10.1
 cd ~/ex2a
@@ -108,3 +107,20 @@ python3 scripts/measure-offsets.py       # 复算各题填充长度
 
 容器版（ret2csu）：`docker compose -f docker/docker-compose.yml up -d --build`
 后进容器执行同名脚本。
+
+## 8. 修订记录（2026-12-06）
+
+1. **ret2csu64 链修好**：原版链尾 `ret` 回 `main`，`main` 会再跑一遍 `init()/setvbuf`，
+   而上一轮链长把栈对齐挪了 8 字节，`setvbuf` 里的 SSE 指令直接 SIGSEGV —— 这是早期
+   "起了 `sh` 但 marker 与残留字节打架"的根因。现改为链尾回 `vulnerable`，并用 csu 的
+   `read(0, dst, n)` 三参调用完成 `.bss` 与 `got[read]` 的两次写入，稳定拿到
+   `uid=0(root)` + `ret2csu_GOT_SHELL`。gadget 地址改为运行时 `objdump` 现取。
+2. **ret2shellcode 脚本加固**：`try_ret` 用 `try/except/finally` 兜住进程被 SIGSEGV
+   带走后的 `EOFError`，候选间距会全部试完再报 `[!]`，结论不变（仍未打通）。
+3. **靶机重新构建**：带 `.S` 的目标补 `-Wl,-z,noexecstack`，`ret2csu64` 不再用
+   `-z execstack`，于是除 `ret2shellcode` 外 `checksec` 里 NX 全部为 on，与课件
+   "只关 PIE 与 Canary" 的设定一致。
+4. 演示视频：`王文浩_202649210129088_ex2A_play.mp4`（3 分 05 秒，Windows Terminal 界面 +
+   Edge 神经网络语音配音）。视频是"真实输出重放"：先在靶机上按分镜跑一遍并记录逐行输出与时间戳，
+   再渲染成动画；生成脚本在 `video_build/`（`capture_remote.py` → `render.py`），
+   每一行输出都能在 `output/evidence-*.log` 中对上。

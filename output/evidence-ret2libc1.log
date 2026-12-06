@@ -1,8 +1,7 @@
-[*] system@plt = 0x8049090, /bin/sh = 0x804a008
-[x] Starting local process '/work/challenges/ret2libc1/ret2libc1'
-[+] Starting local process '/work/challenges/ret2libc1/ret2libc1': pid 6452
-/bin/sh: 1: AAAAAAAAAAAAAAAAAAAA: not found
-/bin/sh: 1: ������: not found
-uid=0(root) gid=0(root) groups=0(root)
+[*] offset = 20, system@plt = 0x8049070, /bin/sh = 0x804a008
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2libc1/ret2libc1'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2libc1/ret2libc1': pid 7538
+ret2libc1: hidden code exists but is never called
+uid=1000(cyberploughman) gid=1000(cyberploughman) groups=1000(cyberploughman),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),110(lxd),120(docker),998(ollama)
 [+] ret2libc1 GOT SHELL
-[*] Process '/work/challenges/ret2libc1/ret2libc1' stopped with exit code 0 (pid 6452)
+[*] Process '/home/cyberploughman/ex2a/challenges/ret2libc1/ret2libc1' stopped with exit code 10 (pid 7538)

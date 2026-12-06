@@ -122,21 +122,26 @@ ffd4f000-ffd70000 rwxp ...   ← [stack]：因为 -z execstack，整段栈是 rw
 `__libc_csu_init` 里藏了两段互补 gadget（`objdump` 实测 glibc-2.31）：
 
 ```
-POP_RBX 0x40133a: pop rbx; pop rbp; pop r12; pop r13; pop r14; pop r15; ret
-CALL    0x401320: mov rdx,r14; mov rsi,r13; mov edi,r12d; callq *(%r15,%rbx,8)
+POP_RBX: pop rbx; pop rbp; pop r12; pop r13; pop r14; pop r15; ret
+CALL:    mov rdx,r14; mov rsi,r13; mov edi,r12d; callq *(%r15,%rbx,8)
 ```
 
 注意 glibc-2.31 的调用式是 `*(%r15,%rbx,8)`，不是老笔记里的 `*%r12`。
 约束：`rbx=0`、`rbp=1` 让循环只跑一次；`r15` 放 GOT 槽地址。
+（本次 gcc 9.4 构建实测 `POP_RBX=0x4012ba`、`CALL=0x4012a0`；换编译器要重算，
+脚本每次用 `objdump` 现取，不写死。）
 
 链（`exploits/exp_ret2csu64.py`）：
-1. csu 调 libc `puts(got[read])` → 泄漏 libc 基址。
-2. 用普通 `read@plt` 把 `"/bin/sh"` 写进低地址 `.bss`（`mov %edi` 只取 32 位，故参数须 <4GB）。
-3. 用普通 `read@plt` 把 libc 的 `system` 地址写回 `got[read]`。
-4. 借 libc 的 `pop rdi;ret`（前置一个 `ret` 修 16 字节对齐）调用 `system(.bss)`。
+1. csu 调 `puts(got[read])` → 泄漏 libc 基址，运行时算 `system` 与 `pop rdi;ret`。
+2. csu 调 `read(0, .bss, 8)` 把 `"/bin/sh"` 写进低地址 `.bss`
+   （`mov %edi` 只取 32 位，所以 system 的参数必须是 <4GB 的地址）。
+3. 同一轮链里再 csu 调 `read(0, &got[read], 8)` 把 `system` 写回 `got[read]`；
+   紧接着 `ret` 修 16 字节对齐 → `pop rdi;ret`(.bss) → `read@plt`（此时已被改写成 `system`）。
+4. 每轮链尾回到 `vulnerable` 而不是 `main`：回 `main` 会再跑一遍 `init()/setvbuf`，
+   上一轮链长把栈对齐挪了 8 字节，`setvbuf` 里的 SSE 指令直接 SIGSEGV。
+   这也是早期版本"能起 sh 但 marker 与残留字节打架"的真正原因。
 
-结果：稳定 `execve` 出 `/bin/sh`（日志出现 `sh:` 进程提示符即 shell 已起）；非交互抓取时
-marker 会与残留字节竞争，改 `io.interactive()` 手动输入即可看到 `uid=`。
+结果：稳定 `uid=0(root)` + `ret2csu_GOT_SHELL`。
 
 ### 版本兼容说明（做这题必须先确认）
 

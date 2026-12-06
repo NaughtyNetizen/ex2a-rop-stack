@@ -1,8 +1,8 @@
-[*] Loaded 10 cached gadgets for './challenges/ret2libc2/ret2libc2'
-[x] Starting local process '/work/challenges/ret2libc2/ret2libc2'
-[+] Starting local process '/work/challenges/ret2libc2/ret2libc2': pid 6464
-[+] puts=0xf7e211e0 libc_base=0xf7db4000
-ret2libc2: read@got will be resolved at startup
-uid=0(root) gid=0(root) groups=0(root)
+[*] Loaded 5 cached gadgets for './challenges/ret2libc2/ret2libc2'
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2libc2/ret2libc2'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2libc2/ret2libc2': pid 7548
+[+] puts=0xf5870810 libc_base=0xf57fe000
+2libc2: read@got will be resolved at startup
+uid=1000(cyberploughman) gid=1000(cyberploughman) groups=1000(cyberploughman),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),110(lxd),120(docker),998(ollama)
 [+] ret2libc2 GOT SHELL
-[*] Process '/work/challenges/ret2libc2/ret2libc2' stopped with exit code -11 (SIGSEGV) (pid 6464)
+[*] Process '/home/cyberploughman/ex2a/challenges/ret2libc2/ret2libc2' stopped with exit code -11 (SIGSEGV) (pid 7548)

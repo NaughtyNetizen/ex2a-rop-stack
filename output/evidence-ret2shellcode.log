@@ -1,5 +1,22 @@
-[x] Starting local process '/usr/bin/qemu-i386-static'
-[+] Starting local process '/usr/bin/qemu-i386-static': pid 6433
-[+] 泄漏栈地址 buf = 0xffffecd6
-
-[*] Process '/usr/bin/qemu-i386-static' stopped with exit code -11 (SIGSEGV) (pid 6433)
+[*] shellcode = 32B，不含 'sh'
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode': pid 7572
+[*] Process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode' stopped with exit code -11 (SIGSEGV) (pid 7572)
+[*] buf->EIP 间距候选 22 -> 失败
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode': pid 7574
+[*] Process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode' stopped with exit code -11 (SIGSEGV) (pid 7574)
+[*] buf->EIP 间距候选 24 -> 失败
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode': pid 7576
+[*] Process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode' stopped with exit code -11 (SIGSEGV) (pid 7576)
+[*] buf->EIP 间距候选 20 -> 失败
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode': pid 7578
+[*] Process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode' stopped with exit code -11 (SIGSEGV) (pid 7578)
+[*] buf->EIP 间距候选 18 -> 失败
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode': pid 7580
+[*] Process '/home/cyberploughman/ex2a/challenges/ret2shellcode/ret2shellcode' stopped with exit code -11 (SIGSEGV) (pid 7580)
+[*] buf->EIP 间距候选 26 -> 失败
+[!] 所有候选间距都没能跳到栈上 shellcode

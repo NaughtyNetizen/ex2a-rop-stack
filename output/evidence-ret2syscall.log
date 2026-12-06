@@ -1,5 +1,7 @@
-[x] Starting local process '/work/challenges/ret2syscall/ret2syscall'
-[+] Starting local process '/work/challenges/ret2syscall/ret2syscall': pid 6440
-[*] Process '/work/challenges/ret2syscall/ret2syscall' stopped with exit code 0 (pid 6440)
-uid=0(root) gid=0(root) groups=0(root)
+[*] offset=28 read@plt=0x8049050 popal=0x804921c dst=0x804c018
+[x] Starting local process '/home/cyberploughman/ex2a/challenges/ret2syscall/ret2syscall'
+[+] Starting local process '/home/cyberploughman/ex2a/challenges/ret2syscall/ret2syscall': pid 7528
+[*] Stopped process '/home/cyberploughman/ex2a/challenges/ret2syscall/ret2syscall' (pid 7528)
+[*] offset 24 -> 成功
+uid=1000(cyberploughman) gid=1000(cyberploughman) groups=1000(cyberploughman),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),110(lxd),120(docker),998(ollama)
 ret2syscall_GOT_SHELL
