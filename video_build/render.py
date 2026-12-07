@@ -160,41 +160,41 @@ class State:
 # 每个 term 分镜: ("term", seg_id, 场景标签, [字幕 1, 字幕 2])
 SCENES = [
     ("card_intro", 9.0, None),
-    ("ssh", None, "登录靶机", ["先用 ssh 从 Windows 登录 Ubuntu 靶机"]),
-    ("term", "cd", "环境", ["仓库在 home 目录下的 ex2a"]),
-    ("term", "ls", "环境", ["目录里有靶机源码、exploit 脚本、构建与测量脚本、逐题证据日志"]),
-    ("term", "build", "环境", ["靶机统一用 gcc 编译：关掉 PIE 和 Canary，NX 默认打开"]),
+    ("ssh", None, "登录靶机", ["先通过 ssh 从 Windows 登录实验用的 Ubuntu 靶机"]),
+    ("term", "cd", "环境", ["进入 home 目录下的 ex2a 仓库"]),
+    ("term", "ls", "环境", ["目录包含靶机源码、exploit 脚本、编译脚本与运行日志"]),
+    ("term", "build", "环境", ["靶机统一使用 gcc 编译：关闭 PIE 和 Canary，NX 默认开启"]),
     ("term", "aslr", "环境", ["系统 ASLR 保持开启，randomize_va_space = 2"]),
     ("term", "checksec", "环境",
-     ["除 ret2shellcode 外，其余六题的 NX 全部打开", "Canary 和 PIE 一律关闭，RELRO 都是 Partial"]),
+     ["除 ret2shellcode 外，其余六题均开启 NX", "Canary 和 PIE 均关闭，RELRO 为 Partial"]),
     ("card_diagram", 14.0, None),
-    ("term", "src", "ret2text", ["success() 里已经写好 system(\"/bin/sh\")，只是从未被调用"]),
+    ("term", "src", "ret2text", ["success() 中已包含 system(\"/bin/sh\")，但正常执行流不会调用它"]),
     ("term", "ret2text", "ret2text",
-     ["填充 24 字节，saved ebp 填 main，返回地址改成 success",
-      "固定字符串加成功标记 GOT SHELL，说明已经拿到 shell"]),
+     ["填充 24 字节后将 saved ebp 设为 main，返回地址覆盖为 success",
+      "输出固定字符串及 GOT SHELL 标记，表明已获取 shell"]),
     ("term", "ret2libc1", "ret2libc1",
-     ["这一题自带 system@plt 和 /bin/sh 字符串", "把栈上三个槽的顺序放对，就能直接拿到 shell"]),
+     ["该题自带 system@plt 与 /bin/sh 字符串", "按顺序在栈上布置函数地址、返回地址与参数，即可直接获取 shell"]),
     ("term", "ret2libc2", "ret2libc2",
-     ["二进制里既没有 system，也没有 /bin/sh", "先用 puts 泄漏 libc 基址，第二轮再劫持到 system"]),
+     ["程序本身不含 system 与 /bin/sh", "先通过 puts 泄漏 libc 基址，第二轮再劫持执行流至 system"]),
     ("term", "ret2libc3", "ret2libc3",
-     ["这题换成 gets 输入，填充 28 字节",
-      "同样先泄漏再劫持；第二次出现 Hello, ret2libc3，说明链尾回到了 main"]),
+     ["本题输入函数换为 gets，填充 28 字节",
+      "同样先泄漏再劫持；第二次输出 Hello, ret2libc3，说明 ROP 链执行完毕后已返回 main"]),
     ("term", "ret2syscall", "ret2syscall",
-     ["靶机只导入了 read，没有 puts 也没有 system",
-      "用 popal（即 popa）加 int 0x80 直接构造 execve",
-      "偏移由脚本自检：候选里 24 命中"]),
+     ["靶机仅导入了 read，没有 puts 和 system",
+      "利用 popa（popal）与 int 0x80 直接构造 execve 系统调用",
+      "脚本自动探测偏移量，最终 24 字节命中"]),
     ("card_section_csu", 5.5, None),
     ("term", "ret2csu64", "ret2csu",
-     ["64 位参数走寄存器，光覆盖返回地址传不了参",
-      "借 __libc_csu_init 的两段 gadget，把栈槽分发进 rdi、rsi、rdx",
-      "先泄漏 read 算出 libc 基址，把 /bin/sh 写进 .bss，再把 GOT 里的 read 改写成 system",
-      "uid=0(root)，拿到 root shell"]),
+     ["64 位程序通过寄存器传参，仅覆盖返回地址无法传递参数",
+      "借助 __libc_csu_init 中的两段 gadget，将栈上数据依次写入 rdi、rsi、rdx",
+      "先泄漏 read 计算 libc 基址，将 /bin/sh 写入 .bss，再将 GOT 中的 read 改写为 system",
+      "uid=0(root)，成功获取 root shell"]),
     ("card_section_shellcode", 5.5, None),
     ("term", "maps", "ret2shellcode",
-     ["先看内存映射：.bss 段是 rw-p，可写不可执行", "只有栈是 rwxp，所以跳 .bss 一定会段错误（SIGSEGV）"]),
+     ["查看内存映射：.bss 段权限为 rw-p，可写但不可执行", "仅栈段具有 rwxp 权限，直接跳转 .bss 必然触发段错误（SIGSEGV）"]),
     ("term", "ret2shellcode", "ret2shellcode",
-     ["两处输入都被 strstr 过滤 sh，shellcode 只能用寄存器算术拼出来",
-      "五个候选间距全部失败；自修改补丁与指令重叠是主因，详见报告"]),
+     ["两处输入均被 strstr 过滤 sh，shellcode 需通过寄存器算术指令动态拼接",
+      "五个候选偏移全部失败，主要受自修改代码与指令重叠影响，详细分析见报告"]),
     ("card_summary", 18.0, None),
     ("card_closing", 8.0, None),
 ]
@@ -211,13 +211,13 @@ SECTION_TITLES = {
 }
 
 CARD_NARR = {
-    "card_intro": "软件与系统安全实验 2A：基于栈溢出的 ROP 利用，演示者王文浩。",
-    "card_diagram": "32 位的载荷排布：先填充，再覆盖 saved ebp，然后是函数地址、它的返回地址，最后才是参数。"
-                    "顺序错了，参数会被当成返回地址弹走。",
-    "card_section_csu": "接下来是中级选做，ret2csu64。",
+    "card_intro": "《软件与系统安全》实验 2A，基于栈溢出的 ROP 利用，演示者王文浩。",
+    "card_diagram": "32 位 ROP 的栈布局依次为：填充数据、saved ebp、目标函数地址、返回地址，最后是参数。"
+                    "若顺序有误，参数会被当作返回地址弹出。",
+    "card_section_csu": "接下来是中级选做部分，ret2csu64。",
     "card_section_shellcode": "未能实现，仅做失败分析。",
-    "card_summary": "七道题里六道拿到 shell，只有 ret2shellcode 执行失败。",
-    "card_closing": "源码、证据日志和复现脚本都在仓库里，演示到此结束。",
+    "card_summary": "七道题中六道成功获取 shell，ret2shellcode 触发段错误，执行失败。",
+    "card_closing": "源码、运行日志与复现脚本均已上传至仓库，演示到此结束。",
 }
 
 SUMMARY_ROWS = [
@@ -244,36 +244,35 @@ def make_card(kind):
                 "accent": BLUE}
     if kind == "card_diagram":
         return {"title": "32 位栈溢出 + ROP 的载荷排布",
-                "sub": "NX 让数据段不可执行，于是借用代码段里以 ret 结尾的短指令串拼出逻辑",
+                "sub": "NX 禁用了数据段执行权限，因此需借用代码段中以 ret 结尾的短指令片段拼接调用逻辑",
                 "lines": [
-                    "参数必须跟在「函数地址之后的返回地址」后面，顺序错了就是拿不到 shell",
-                    "leave 会把 saved ebp 弹进 ebp；若后续还要用 ebp 访存或再执行 leave，这个槽要填合法地址",
-                    "ASLR 打开时先泄漏已解析的 GOT 项，再反推 libc 基址",
+                    "参数必须紧跟在「函数地址之后的返回地址」之后，顺序错误将无法获取 shell",
+                    "leave 会将 saved ebp 弹出至 ebp；若后续仍需通过 ebp 访存或再次执行 leave，该位置需填入合法地址",
+                    "开启 ASLR 时，先泄漏已解析的 GOT 表项，再反推 libc 基址",
                 ],
                 "accent": CYAN}
     if kind == "card_section_csu":
         return {"title": "中级选做：ret2csu64", "sub": "64 位寄存器传参，用 __libc_csu_init 补 rdi / rsi / rdx",
                 "lines": ["POP_RBX: pop rbx; pop rbp; pop r12; pop r13; pop r14; pop r15; ret",
                           "CALL:    mov rdx,r14; mov rsi,r13; mov edi,r12d; call *(%r15,%rbx,8)",
-                          "rbx=0、rbp=1 让循环只跑一次，直接落到 epilogue"],
+                          "rbx=0、rbp=1 使循环仅执行一次，直接落至 epilogue"],
                 "accent": (188, 140, 255)}
     if kind == "card_section_shellcode":
-        return {"title": "附：ret2shellcode（未通过）", "sub": "把 shellcode 放进可执行内存再跳过去——这道靶机把这条路堵死了",
-                "lines": [".bss 是 rw-p：可写不可执行，跳过去必 SIGSEGV",
-                          "[stack] 是 rwxp：-z execstack 只放开栈",
-                          "两处输入都被 strstr 过滤 sh，需要运行时把字符串改回来"],
+        return {"title": "附：ret2shellcode（未通过）", "sub": "原计划将 shellcode 写入可执行内存再跳转执行，但该题限制了这一路径",
+                "lines": [".bss 为 rw-p：可写不可执行，跳转必触发 SIGSEGV",
+                          "[stack] 为 rwxp：-z execstack 仅放开栈权限",
+                          "两处输入均被 strstr 过滤 sh，需在运行时还原字符串"],
                 "accent": YELLOW}
     if kind == "card_summary":
-        return {"title": "结果汇总", "sub": "七道题中六道拿到 shell；判据是 uid 回显或成功标记",
-                "lines": [], "footer": "失败的 ret2shellcode 保留现场，原因与改进方向写在报告第 5 节",
+        return {"title": "结果汇总", "sub": "七道题中六道成功获取 shell，以 uid 回显或成功标记为验证依据",
+                "lines": [], "footer": "ret2shellcode 保留失败现场，具体原因与改进方向见报告第 5 节",
                 "accent": GREEN}
     if kind == "card_closing":
-        return {"title": "谢谢", "sub": "源码、逐题证据日志与复现脚本都在仓库里",
+        return {"title": "谢谢", "sub": "源码、运行日志与复现脚本均位于仓库中",
                 "lines": ["github.com/NaughtyNetizen/ex2a-rop-stack",
                           "python3 exploits/exp_<题名>.py 逐题复现"],
                 "footer": "王文浩 · 202649210129088 · 实验 2A", "accent": BLUE}
     return {"title": kind, "lines": [], "accent": WHITE}
-
 
 # ---------------- 时间轴 ----------------
 def build_events(cap, ndur):
