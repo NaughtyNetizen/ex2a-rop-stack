@@ -6,13 +6,13 @@
 - 逐题代码与栈布局说明：[NOTES.md](NOTES.md)
 - 结果记录与防护观察（写正式报告的参考）：[RESULT-2A.md](RESULT-2A.md)
 - 正式报告 LaTeX 源与 PDF：`report_latex/main.tex`、`report_latex/main.pdf`
-- 演示视频：`王文浩_202649210129088_ex2A_play.mp4`（3 分 05 秒，Windows Terminal 界面 + Edge 神经网络语音配音）
+- 演示视频：`王文浩_202649210129088_ex2A_play.mp4`（3 分 27 秒，Windows Terminal 中的 cmd.exe 窗口 + Edge 神经网络语音配音）
 
 ## 演示视频是怎么来的
 
 不是录屏，而是"真实输出重放"：先在靶机上按分镜跑一遍命令，逐行记下输出与时间戳
 （`video_build/capture_remote.py` → `capture.json`），再用 PIL 逐帧画成 Windows Terminal
-的样子，配音用 Edge 的神经网络语音（`zh-CN-XiaoxiaoNeural`，语速 +45%）。
+中 cmd.exe 窗口的样子，配音用 Edge 的神经网络语音（`zh-CN-XiaoxiaoNeural`，语速 +45%）。
 
 `video_build/` 里只留了最终版的生成脚本与素材：
 

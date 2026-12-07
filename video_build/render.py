@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """把 capture.json 里的真实运行记录渲染成演示视频（mp4）。
 
-界面按 Windows Terminal 的样子画：标签栏 + PowerShell 提示符，先 ssh 登录靶机，
-之后所有命令都在 SSH 会话里执行。命令逐字符敲出，输出行来自靶机上真实跑出来的
-stdout/stderr，节奏按真实耗时缩放；底部叠加中文字幕，并配有中文配音。
+界面按本机 Windows Terminal 托管 cmd.exe 的样子画：标题栏 + 标签页，先在 cmd 里
+ssh 登录靶机，之后所有命令都在 SSH 会话里执行。命令逐字符敲出，输出行来自靶机上
+真实跑出来的 stdout/stderr，节奏按真实耗时缩放；底部叠加中文字幕，并配有中文配音。
 
 用法:
   python render.py                 # 成片 ex2a_play.mp4（含配音）
@@ -16,7 +16,7 @@ import subprocess
 import wave
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 import narration
 
@@ -27,10 +27,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # ---------------- Windows Terminal 配色（Campbell） ----------------
 BG = (12, 12, 12)
 WIN = (12, 12, 12)
-BORDER = (63, 63, 70)
-TABBAR = (32, 32, 32)
-TAB_ON = (45, 45, 45)
-TAB_OFF = (32, 32, 32)
+TITLEBAR = (46, 46, 46)
+DIVIDER = (61, 61, 61)
+CHROME_FG = (200, 200, 200)
 FG = (204, 204, 204)
 DIM = (118, 118, 118)
 GREEN = (22, 198, 12)
@@ -40,28 +39,38 @@ RED = (231, 72, 86)
 YELLOW = (193, 156, 0)
 WHITE = (242, 242, 242)
 ACCENT = (59, 120, 255)
+MAGENTA = (136, 23, 152)      # pwntools status [x]
+YELLOW_B = (249, 241, 165)    # pwntools warning [!]
+ONRED = (197, 15, 31)         # pwntools error 的红底
+CUR = (243, 243, 243)
+DESK_TOP = (38, 41, 48)
+DESK_BOT = (19, 21, 25)
 
-MONO = ImageFont.truetype("C:/Windows/Fonts/CascadiaMono.ttf", 19)
-MONO_B = ImageFont.truetype("C:/Windows/Fonts/CascadiaMono.ttf", 19)
-MONO_S = ImageFont.truetype("C:/Windows/Fonts/CascadiaMono.ttf", 16)
+MONO = ImageFont.truetype("C:/Windows/Fonts/CascadiaMono.ttf", 20)
+ICON = ImageFont.truetype("C:/Windows/Fonts/CascadiaMono.ttf", 8)
+UI = ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 16)
+UI_CJK = ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", 16)
 CJK = ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", 26)
 CJK_S = ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", 20)
 CJK_XL = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 74)
 CJK_L = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 40)
 CJK_M = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 30)
 
-WIN_X, WIN_Y = 40, 34
-WIN_W, WIN_H = W - 2 * WIN_X, H - 2 * WIN_Y - 96
-TABS_H = 38
-PAD = 22
+WIN_X, WIN_Y = 40, 40
+WIN_W, WIN_H = W - 2 * WIN_X, H - WIN_Y - 148
+TITLE_H = 50
+TAB_X = WIN_X + 39
+TAB_TOP = WIN_Y + 9
+TAB_BOT = WIN_Y + TITLE_H
+PAD = 12
 TEXT_LEFT = WIN_X + PAD
-TEXT_RIGHT = WIN_X + WIN_W - PAD
-TEXT_TOP = WIN_Y + TABS_H + 16
-TEXT_BOTTOM = WIN_Y + WIN_H - 14
-LINE_H = 27
+TEXT_RIGHT = WIN_X + WIN_W - 18
+TEXT_TOP = TAB_BOT + 10
+TEXT_BOTTOM = WIN_Y + WIN_H - 10
+LINE_H = 24
 MAX_LINES = (TEXT_BOTTOM - TEXT_TOP) // LINE_H
 
-_is_cjk = lambda ch: ord(ch) > 0x2E7F
+_is_cjk = lambda ch: ord(ch) > 0x2E7F and ch != "\ufffd"
 
 
 PUNCT = "，。、；：！？）】」』》”’"
@@ -103,26 +112,50 @@ def draw_mixed(d, x, y, s, color, mono=MONO, cjk=CJK_S):
     return x
 
 
-PS_PROMPT = r"PS C:\Users\Administrator> "
+CMD_PROMPT = r"C:\Users\Administrator>"
+CMD_TITLE = "管理员: C:\WINDOWS\SYSTEM32\cmd.exe"
 BASH_USER = "cyberploughman@localhost"
-BASH_PATH = ":~"
+
+# pwntools 在 tty 下只给前缀符号上色，消息正文保持终端默认色
+PWN_PREFIX = {
+    "[+]": GREEN,
+    "[*]": BLUE,
+    "[x]": MAGENTA,
+    "[-]": RED,
+    "[!]": YELLOW_B,
+    "[DEBUG]": RED,
+    "[ERROR]": ONRED,
+}
 
 
-def out_color(s):
-    st = s.lstrip()
-    if st.startswith("[+]"):
-        return GREEN
-    if st.startswith("[*]"):
-        return BLUE
-    if st.startswith("[x]"):
-        return DIM
-    if st.startswith("[!]") or st.startswith("[ERROR]") or st.startswith("Traceback"):
-        return RED
-    if st.startswith("uid="):
-        return CYAN
-    if "_GOT_SHELL" in s:
-        return GREEN
-    return FG
+def split_prefix(s):
+    for pre in PWN_PREFIX:
+        if s.startswith(pre + " "):
+            return pre, s[len(pre) + 1:]
+    return None, s
+
+
+def prog_base(s):
+    """pwntools progress 行的消息主体，用来判断两条输出是不是同一条进度。"""
+    pre, rest = split_prefix(s)
+    if pre not in ("[x]", "[+]", "[-]"):
+        return None
+    return rest.split(": ", 1)[0] if ": " in rest else rest
+
+
+def merge_progress(lines, gaps):
+    """progress 在终端里是原地刷新的：同一进度的后续输出标记为替换上一行。"""
+    out, prev = [], None
+    for line, t in zip(lines, gaps):
+        base = prog_base(line)
+        out.append((line, t, bool(base and base == prev)))
+        prev = base
+    return out
+
+
+def clean_out(s):
+    """终端不会回显 C0 控制字符，只保留可见内容。"""
+    return "".join(ch for ch in s if ch == "\t" or ord(ch) >= 32 and ord(ch) != 127)
 
 
 class State:
@@ -134,7 +167,10 @@ class State:
         self.card_shown = 0
         self.sub = None
         self.scene_label = ""
-        self.path = BASH_PATH
+        self.path = "~"
+        self.tab_title = CMD_TITLE
+        self.last_out = 0
+        self.noterm = False
 
     def new_input(self, cont=False):
         self.scroll.append(("input_cont" if cont else "input", "", self.shell))
@@ -150,10 +186,17 @@ class State:
             k, t, sh = self.scroll[-1]
             self.scroll[-1] = ("cmd_cont" if k == "input_cont" else "cmd", t, sh)
 
-    def output(self, text):
+    def output(self, text, replace=False):
         width = TEXT_RIGHT - TEXT_LEFT - 6
-        for part in wrap_line(text, width):
+        parts = wrap_line(text, width)
+        if replace and self.last_out == 1 and self.scroll and self.scroll[-1][0] == "out":
+            self.scroll[-1] = ("out", parts[0], self.shell)
+            parts = parts[1:]
+            self.last_out = 1
+        for part in parts:
             self.scroll.append(("out", part, self.shell))
+        if parts:
+            self.last_out = len(parts)
 
 
 # ---------------- 分镜 ----------------
@@ -197,6 +240,34 @@ SCENES = [
       "五个候选偏移全部失败，主要受自修改代码与指令重叠影响，详细分析见报告"]),
     ("card_summary", 18.0, None),
     ("card_closing", 8.0, None),
+]
+
+CMD_BANNER = [
+    "Microsoft Windows [版本 10.0.26300.9974]",
+    "(c) Microsoft Corporation。保留所有权利。",
+    "",
+]
+
+SSH_MOTD = [
+    "Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 6.8.0-138-generic x86_64)",
+    "",
+    " * Documentation:  https://help.ubuntu.com",
+    " * Management:     https://landscape.canonical.com",
+    " * Support:        https://ubuntu.com/pro",
+    "",
+    " System information as of Mon Dec  7 11:59:04 CST 2026",
+    "",
+    "  System load:             0.15",
+    "  Usage of /:              86.3% of 114.05GB",
+    "  Memory usage:            45%",
+    "  Swap usage:              6%",
+    "  Temperature:             60.0 C",
+    "  Processes:               170",
+    "  Users logged in:         0",
+    "  IPv4 address for wlp2s0: 192.168.3.203",
+    "",
+    "*** System restart required ***",
+    "Last login: Mon Dec  7 11:56:03 2026 from 192.168.10.2",
 ]
 
 SECTION_TITLES = {
@@ -298,6 +369,8 @@ def build_events(cap, ndur):
         sub(dt, None)
 
     clear_next = False
+    for line in CMD_BANNER:
+        push(0.0, lambda s=st, l=line: s.output(l))
     for scene in SCENES:
         kind = scene[0]
         if kind == "term" or kind == "ssh":
@@ -305,14 +378,19 @@ def build_events(cap, ndur):
                 _, seg_id, section, subs_txt = scene
                 seg = segs[seg_id]
                 cmd_lines = seg["cmd"].split("\n")
-                out_lines = [l["s"] for l in seg["lines"]]
-                gaps = [l["t"] for l in seg["lines"]]
+                noterm = "PWNLIB_NOTERM" in seg["cmd"]
+                outs = [(clean_out(l["s"]), l["t"], False) for l in seg["lines"]]
+                if not noterm:
+                    outs = merge_progress([clean_out(l["s"]) for l in seg["lines"]],
+                                          [l["t"] for l in seg["lines"]])
             else:
                 _, seg_id, section, subs_txt = scene
-                cmd_lines = ["ssh cyberploughman@192.168.10.1"]
-                out_lines, gaps = [], []
+                cmd_lines = ["ssh 192.168.10.1"]
+                noterm = False
+                outs = []
             push(0.0, lambda s=st: setattr(s, "mode", "term"))
             push(0.0, lambda s=st, sec=section: setattr(s, "scene_label", sec))
+            push(0.0, lambda s=st, n=noterm: setattr(s, "noterm", n))
             if clear_next:
                 push(0.05, lambda s=st: s.scroll.clear())
                 clear_next = False
@@ -329,11 +407,14 @@ def build_events(cap, ndur):
                     push(0.15, lambda s=st: s.enter())
             push(0.28, lambda s=st: s.enter())
             if kind == "term" and seg_id == "cd":
-                push(0.05, lambda s=st: setattr(s, "path", ":~/ex2a"))
+                push(0.05, lambda s=st: (setattr(s, "path", "~/ex2a"),
+                                         setattr(s, "tab_title", BASH_USER + ":~/ex2a")))
 
             if kind == "ssh":
                 # 登录握手 + 切到 bash 会话
-                push(1.0, lambda s=st: setattr(s, "shell", "bash"))
+                push(0.9, lambda s=st: [s.output(l) for l in SSH_MOTD])
+                push(0.35, lambda s=st: (setattr(s, "shell", "bash"),
+                                         setattr(s, "tab_title", BASH_USER + ":~")))
                 push(0.05, lambda s=st: setattr(s, "scene_label", "环境"))
                 push(0.6, lambda: None)
                 clear_sub(0.0)
@@ -342,19 +423,19 @@ def build_events(cap, ndur):
             items = []
             off = 0.0
             last = 0.0
-            for line, stamp in zip(out_lines, gaps):
+            for line, stamp, rep in outs:
                 off += min(1.5, max(0.13, max(0.0, stamp - last) * 0.68))
                 last = stamp
-                items.append((off, "out", line))
+                items.append((off, "out", line, rep))
             for i, txt in enumerate(subs_txt[1:], start=1):
-                items.append((off * i / len(subs_txt), "sub", txt))
+                items.append((off * i / len(subs_txt), "sub", txt, False))
             items.sort(key=lambda p: p[0])
             prev = 0.0
-            for when, what, payload in items:
+            for when, what, payload, rep in items:
                 dt = max(0.0, when - prev)
                 prev = when
                 if what == "out":
-                    push(dt, lambda s=st, x=payload: s.output(x))
+                    push(dt, lambda s=st, x=payload, r=rep: s.output(x, r))
                 else:
                     sub(dt, payload)
             clear_sub(1.0)
@@ -399,72 +480,127 @@ def apply_shift(events, subs, total, ndur):
 
 
 # ---------------- 绘制 ----------------
-def draw_chrome(d, st, tab_title):
-    d.rounded_rectangle([WIN_X, WIN_Y, WIN_X + WIN_W, WIN_Y + WIN_H], 10,
-                        fill=WIN, outline=BORDER)
-    d.rounded_rectangle([WIN_X, WIN_Y, WIN_X + WIN_W, WIN_Y + TABS_H + 8], 10,
-                        fill=TABBAR, outline=BORDER)
-    d.rectangle([WIN_X, WIN_Y + TABS_H - 2, WIN_X + WIN_W, WIN_Y + TABS_H + 8], fill=TABBAR)
-    # 活动标签
-    tab_w = 300
-    d.rounded_rectangle([WIN_X + 6, WIN_Y + 4, WIN_X + 6 + tab_w, WIN_Y + TABS_H + 4], 8, fill=TAB_ON)
-    # 图标
-    ic = [WIN_X + 20, WIN_Y + 11, WIN_X + 38, WIN_Y + 29]
-    d.rounded_rectangle(ic, 4, fill=(1, 51, 105))
-    d.text((ic[0] + 4, ic[1] + 2), ">_", font=ImageFont.truetype("C:/Windows/Fonts/CascadiaMono.ttf", 12),
-           fill=(220, 235, 255))
-    d.text((WIN_X + 50, WIN_Y + 9), tab_title, font=CJK_S, fill=(240, 240, 240))
-    d.text((WIN_X + 6 + tab_w - 26, WIN_Y + 9), "×", font=CJK_S, fill=(190, 190, 190))
-    # 新建标签 +
-    d.text((WIN_X + 6 + tab_w + 16, WIN_Y + 9), "+", font=CJK_S, fill=(200, 200, 200))
+_base = None
+
+
+def base_frame():
+    """桌面底图 + 窗口阴影 + 标题栏里不随标签变化的固定部分，只画一次。"""
+    global _base
+    if _base is not None:
+        return _base
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    for y in range(H):
+        k = y / (H - 1)
+        d.line([0, y, W, y], fill=tuple(int(a + (b - a) * k) for a, b in zip(DESK_TOP, DESK_BOT)))
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle(
+        [WIN_X + 4, WIN_Y + 10, WIN_X + WIN_W - 4, WIN_Y + WIN_H + 10], 12, fill=(0, 0, 0, 170))
+    img = Image.alpha_composite(img.convert("RGBA"), sh.filter(ImageFilter.GaussianBlur(14)))
+    img = img.convert("RGB")
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([WIN_X, WIN_Y, WIN_X + WIN_W, WIN_Y + WIN_H], 8, fill=WIN)
+    d.rounded_rectangle([WIN_X, WIN_Y, WIN_X + WIN_W, WIN_Y + 16], 8, fill=TITLEBAR)
+    d.rectangle([WIN_X, WIN_Y + 8, WIN_X + WIN_W, TAB_BOT], fill=TITLEBAR)
+    # 管理员盾牌
+    cx, cy = WIN_X + 21, WIN_Y + TITLE_H // 2
+    d.polygon([(cx - 9, cy - 9), (cx + 9, cy - 9), (cx + 9, cy + 1), (cx, cy + 10),
+               (cx - 9, cy + 1)], outline=(150, 150, 150))
     # 窗口按钮
-    bx = WIN_X + WIN_W - 126
-    d.line([bx, WIN_Y + 19, bx + 12, WIN_Y + 19], fill=(200, 200, 200), width=1)
-    d.rectangle([bx + 26, WIN_Y + 13, bx + 38, WIN_Y + 25], outline=(200, 200, 200))
-    d.line([bx + 56, WIN_Y + 13, bx + 68, WIN_Y + 25], fill=(200, 200, 200))
-    d.line([bx + 68, WIN_Y + 13, bx + 56, WIN_Y + 25], fill=(200, 200, 200))
-    # 右侧场景标签
-    if st.scene_label:
-        label = SECTION_TITLES.get(st.scene_label, st.scene_label)
-        lx = WIN_X + WIN_W - 190 - CJK_S.getlength(label)
-        d.text((lx, WIN_Y + 9), label, font=CJK_S, fill=(130, 130, 140))
+    by = WIN_Y + TITLE_H // 2
+    for off, glyph in ((31, "close"), (88, "max"), (145, "min")):
+        gx = WIN_X + WIN_W - off
+        if glyph == "min":
+            d.line([gx - 5, by, gx + 5, by], fill=CHROME_FG)
+        elif glyph == "max":
+            d.rectangle([gx - 5, by - 5, gx + 5, by + 5], outline=CHROME_FG)
+        else:
+            d.line([gx - 5, by - 5, gx + 5, by + 5], fill=CHROME_FG)
+            d.line([gx + 5, by - 5, gx - 5, by + 5], fill=CHROME_FG)
+    _base = img
+    return _base
 
 
-def draw_prompt(d, x, y, shell, cont, st=None):
+def mixed_len(s, mono=MONO, cjk=CJK_S):
+    return sum((cjk if _is_cjk(ch) else mono).getlength(ch) for ch in s)
+
+
+def draw_chrome(d, st):
+    title = st.tab_title
+    while mixed_len(title, UI, UI_CJK) > 250:
+        title = title[:-1]
+    if title != st.tab_title:
+        title += "…"
+    tw = mixed_len(title, UI, UI_CJK)
+    tab_r = TAB_X + 11 + 18 + 14 + tw + 16 + 10 + 14
+    d.rounded_rectangle([TAB_X, TAB_TOP, tab_r, TAB_BOT + 6], 8, fill=WIN)
+    d.rectangle([TAB_X, TAB_BOT - 8, tab_r, TAB_BOT + 1], fill=WIN)
+    cy = (TAB_TOP + TAB_BOT) // 2
+    ix, iy = TAB_X + 11, cy - 7
+    d.rounded_rectangle([ix, iy, ix + 18, iy + 14], 2, fill=(30, 30, 30), outline=(170, 170, 170))
+    d.text((ix + 2, iy + 1), "C:\\_", font=ICON, fill=(210, 210, 210))
+    draw_mixed(d, ix + 32, cy - 10, title, (255, 255, 255), UI, UI_CJK)
+    cx = tab_r - 24
+    d.line([cx, cy - 5, cx + 10, cy + 5], fill=CHROME_FG)
+    d.line([cx + 10, cy - 5, cx, cy + 5], fill=CHROME_FG)
+    px = tab_r + 20
+    d.line([px, cy, px + 12, cy], fill=CHROME_FG)
+    d.line([px + 6, cy - 6, px + 6, cy + 6], fill=CHROME_FG)
+    d.line([tab_r + 46, WIN_Y + 12, tab_r + 46, TAB_BOT - 12], fill=DIVIDER)
+    vx = tab_r + 58
+    d.line([vx, cy - 2, vx + 5, cy + 3, vx + 10, cy - 2], fill=CHROME_FG)
+
+
+def draw_prompt(d, x, y, shell, cont, st):
     if shell == "ps":
-        x = d.text and draw_mixed(d, x, y, PS_PROMPT, FG)
-        return x
+        return draw_mixed(d, x, y, CMD_PROMPT + " ", FG)
     if cont:
-        return draw_mixed(d, x, y, "> ", DIM)
+        return draw_mixed(d, x, y, "> ", FG)
     x = draw_mixed(d, x, y, BASH_USER, GREEN)
-    x = draw_mixed(d, x, y, st.path if hasattr(d, "st") else BASH_PATH, BLUE)
-    return draw_mixed(d, x, y, "$ ", DIM)
+    x = draw_mixed(d, x, y, ":", FG)
+    x = draw_mixed(d, x, y, st.path, BLUE)
+    return draw_mixed(d, x, y, "$ ", FG)
+
+
+def draw_out(d, x, y, s, noterm):
+    pre, rest = split_prefix(s)
+    if not pre or noterm:
+        return draw_mixed(d, x, y, s, FG)
+    col = PWN_PREFIX[pre]
+    if pre == "[ERROR]":
+        w = MONO.getlength(pre)
+        d.rectangle([x, y + 2, x + w + 1, y + LINE_H - 3], fill=col)
+        d.text((x, y), pre, font=MONO, fill=FG)
+        x += w
+    else:
+        x = draw_mixed(d, x, y, pre, col)
+    draw_mixed(d, x, y, " " + rest, FG)
 
 
 def draw_terminal(d, st):
-    tab_title = ("cyberploughman@192.168.10.1" if st.shell == "bash" else "Windows PowerShell")
-    draw_chrome(d, st, tab_title)
+    draw_chrome(d, st)
     lines = st.scroll[-MAX_LINES:]
     y = TEXT_TOP
     for kind, s, shell in lines:
         cont = kind in ("input_cont", "cmd_cont")
         if kind in ("input", "input_cont"):
             x = draw_prompt(d, TEXT_LEFT, y, shell, cont, st)
-            draw_mixed(d, x, y, s, WHITE if shell == "ps" else FG)
+            x = draw_mixed(d, x, y, s, FG)
             if int(_now * 2.2) % 2 == 0:
-                cw = MONO.getlength("M")
-                x2 = x + MONO.getlength(s)
-                d.rectangle([x2 + 1, y + 3, x2 + cw, y + LINE_H - 6], fill=(200, 200, 200))
+                d.rectangle([x + 1, y + 2, x + 2, y + LINE_H - 3], fill=CUR)
         elif kind in ("cmd", "cmd_cont"):
             x = draw_prompt(d, TEXT_LEFT, y, shell, cont, st)
-            draw_mixed(d, x, y, s, WHITE)
+            draw_mixed(d, x, y, s, FG)
         else:
-            draw_mixed(d, TEXT_LEFT, y, s, out_color(s))
+            draw_out(d, TEXT_LEFT, y, s, st.noterm)
         y += LINE_H
-
-
-def draw_frame_term(d, st):
-    draw_terminal(d, st)
+    n = len(st.scroll)
+    if n > MAX_LINES:
+        track = TEXT_BOTTOM - TEXT_TOP
+        th = max(24, int(track * MAX_LINES / n))
+        ty = TEXT_TOP + int((track - th) * (n - MAX_LINES) / n)
+        d.rounded_rectangle([WIN_X + WIN_W - 9, ty, WIN_X + WIN_W - 6, ty + th], 2,
+                            fill=(110, 110, 110))
 
 
 def centered(d, y, text, font, fill):
@@ -575,13 +711,20 @@ def draw_subtitle(d, st):
 
 
 def draw_frame(st):
-    img = Image.new("RGB", (W, H), BG)
+    if st.mode == "card":
+        img = Image.new("RGB", (W, H), BG)
+    else:
+        img = base_frame().copy()
     d = ImageDraw.Draw(img)
-    d.text((WIN_X, 8), "实验 2A · 基于栈溢出的 ROP 利用", font=CJK_S, fill=(110, 118, 130))
+    d.text((WIN_X, 10), "实验 2A · 基于栈溢出的 ROP 利用", font=CJK_S, fill=(110, 118, 130))
     if st.mode == "card":
         draw_card(d, st)
     else:
-        draw_frame_term(d, st)
+        draw_terminal(d, st)
+        if st.scene_label:
+            label = SECTION_TITLES.get(st.scene_label, st.scene_label)
+            d.text((WIN_X + WIN_W - CJK_S.getlength(label), 10), label, font=CJK_S,
+                   fill=(130, 130, 140))
     draw_subtitle(d, st)
     return img
 
