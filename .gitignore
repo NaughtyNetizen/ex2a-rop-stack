@@ -32,3 +32,5 @@ video_build/*.png
 video_build/voice/
 video_build/_*.mp4
 video_build/tts/
+# 临时润色稿：内容已合并进 render.py，差异记录在 ai_flavor_check.md
+video_build/render_change.py
